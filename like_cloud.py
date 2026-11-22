@@ -6,6 +6,7 @@ Revisi:
   - Semaphore dioptimasi ke 30 (anti-throttling & anti-socket drop).
   - Ronde replenishment terkontrol + circuit breaker.
   - Thread-safe tracking menggunakan asyncio.Lock().
+  - Reservasi slot sebelum login (anti race condition: cegah kelebihan kirim saat target terpenuhi di tengah jalan).
 """
 
 import time
@@ -265,21 +266,28 @@ async def get_master_bot(session_http):
 # ==========================================
 async def worker_like_task(engine, bot, post_id, semaphore, lock, state, total_target):
     async with semaphore:
+        # Reservasi slot SEBELUM login: sukses + slot yang sudah dipesan
+        # tidak boleh melebihi target. Tanpa reservasi, worker yang lolos
+        # cek awal tetap mengirim like setelah target terpenuhi selama
+        # proses login (~2-4 detik) — like itu nyata di game tapi tidak
+        # pernah tercatat (kelebihan kirim, mis. 964 vs 764).
         async with lock:
-            if len(state["success_set"]) >= total_target:
+            if len(state["success_set"]) + state["reserved"] >= total_target:
                 return
+            state["reserved"] += 1
 
         await asyncio.sleep(random.uniform(0.1, 0.6))
 
         async with AsyncSession(impersonate=random.choice(engine.impersonate_targets), verify=False) as session:
             token = await engine.login_and_get_token(bot["email"], bot["password"], bot["device_id"], session)
+            liked = False
             if token:
                 liked = await engine.do_like(token, post_id, session)
-                if liked:
-                    async with lock:
-                        if len(state["success_set"]) < total_target:
-                            state["success_set"].add(bot["email"])
-                            print(f"\r[SKYDEV] Progres Like Post {post_id[:6]}: {len(state['success_set'])}/{total_target}", end="", flush=True)
+            async with lock:
+                state["reserved"] -= 1
+                if liked and len(state["success_set"]) < total_target:
+                    state["success_set"].add(bot["email"])
+                    print(f"\r[SKYDEV] Progres Like Post {post_id[:6]}: {len(state['success_set'])}/{total_target}", end="", flush=True)
 
 
 async def main():
@@ -376,7 +384,7 @@ async def main():
             for p_id in target_posts:
                 print(f"\n[*] --- Memulai Operasi Like Postingan: {p_id} (Target: {jumlah_order}) ---")
                 
-                state = {"success_set": set()}
+                state = {"success_set": set(), "reserved": 0}
                 tried_emails = set()
                 ronde = 0
                 maks_ronde = 4
