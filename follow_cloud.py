@@ -174,23 +174,30 @@ async def record_history(session_http, target_uuid, new_success_emails):
 # ==========================================
 # WORKER UTAMA
 # ==========================================
-async def worker(engine, bot, target_uid, semaphore, success_set, lock, total_target):
+async def worker(engine, bot, target_uid, semaphore, success_set, lock, total_target, reserved):
     async with semaphore:
+        # Reservasi slot SEBELUM login: sukses + slot yang sudah dipesan
+        # tidak boleh melebihi target. Tanpa reservasi, worker yang lolos
+        # cek awal tetap mengirim follow setelah target terpenuhi selama
+        # proses login — follow itu nyata di game tapi tidak pernah
+        # tercatat (kelebihan kirim, pola yang sama seperti like_cloud.py).
         async with lock:
-            if len(success_set) >= total_target:
+            if len(success_set) + reserved["n"] >= total_target:
                 return
-            
+            reserved["n"] += 1
+
         await asyncio.sleep(random.uniform(0.1, 0.8))
-        
+
         async with AsyncSession(impersonate=random.choice(engine.impersonate_targets), verify=False) as session:
             token = await engine.login_and_get_token(bot["email"], bot["password"], bot["device_id"], session)
+            followed = False
             if token:
                 followed = await engine.execute_follow(token, target_uid, session)
-                if followed:
-                    async with lock:
-                        if len(success_set) < total_target:
-                            success_set.add(bot["email"])
-                            print(f"\r[SKYDEV] Progres Follow: {len(success_set)}/{total_target} (Berhasil)", end="", flush=True)
+            async with lock:
+                reserved["n"] -= 1
+                if followed and len(success_set) < total_target:
+                    success_set.add(bot["email"])
+                    print(f"\r[SKYDEV] Progres Follow: {len(success_set)}/{total_target} (Berhasil)", end="", flush=True)
 
 async def main():
     if len(sys.argv) < 3:
@@ -233,6 +240,7 @@ async def main():
     semaphore = asyncio.Semaphore(25)
     lock = asyncio.Lock()
     all_success = set()
+    reserved = {"n": 0}  # slot follow yang sudah dipesan tapi belum selesai
     tried_emails = set()
     ronde = 0
     maks_ronde = 4
@@ -259,7 +267,7 @@ async def main():
         print(f"\n[*] RONDE {ronde}: Menjalankan {len(bots)} bot (Target sisa: {defisit})...")
         
         sebelum_ronde = len(all_success)
-        tasks = [asyncio.create_task(worker(engine, bot, target_uuid, semaphore, all_success, lock, jumlah_order)) for bot in bots]
+        tasks = [asyncio.create_task(worker(engine, bot, target_uuid, semaphore, all_success, lock, jumlah_order, reserved)) for bot in bots]
         await asyncio.gather(*tasks)
 
         # Hanya kirimkan batch baru yang sukses di ronde ini ke DB histori
