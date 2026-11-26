@@ -1,0 +1,57 @@
+name: DIAG Pet Delete (panel Delete Pet)
+
+# Dipakai halaman Delete Pet di panel (BOT Engine): 1 bot login -> baca
+# SELURUH daftar pet (pagination) -> bila PET_IDS + CONFIRM=1, hapus pet
+# SATU PER SATU berurutan + verifikasi daftar ulang per pet.
+# Tanpa PET_IDS + CONFIRM=1, script HANYA menampilkan daftar (list-only).
+# Pengaman di script: tolak telur / pet MAX / bentuk spesial tanpa FORCE=1;
+# panel mengirim FORCE=1 hanya bila pilihan pengguna memuat pet terlindung
+# dan sudah dikonfirmasi di dialog panel.
+# Dipindah dari repo loop 2026-11-26 atas perintah Bartes (probe v1 di
+# hellcatindonesia/skydev-loop). Hapus pet itu permanen — jalankan mode
+# delete hanya untuk pet yang sudah dipilih Bartes dari daftar segar.
+# Kredensial bot via input (akun Gmail mandiri, TIDAK ada di panel DB).
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Email bot (akun yang dicek/dihapus pet-nya)"
+        required: true
+        default: "pkxdshop.id@gmail.com"
+      password:
+        description: "Password bot (ROTASI sesudah tes)"
+        required: true
+      device_id:
+        description: "Device ID bot (kosong = bawaan probe)"
+        required: false
+        default: ""
+      pet_ids:
+        description: "Daftar UUID pet dipisah koma, sesuai urutan dipilih (kosong = list-only)"
+        required: false
+        default: ""
+      confirm:
+        description: "Ketik 1 untuk BENAR-BENAR menghapus (selain itu list-only)"
+        required: false
+        default: "0"
+      force:
+        description: "Ketik 1 untuk mengizinkan hapus telur/MAX/spesial"
+        required: false
+        default: "0"
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install curl_cffi urllib3
+      - run: python -u pet_delete_diag.py --email "${{ inputs.email }}" --password "${{ inputs.password }}" --device-id "${{ inputs.device_id }}" --pet-ids "${{ inputs.pet_ids }}" --confirm "${{ inputs.confirm }}" --force "${{ inputs.force }}"
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          FSTR_APP_KEY: ${{ secrets.FSTR_APP_KEY }}
+          FSTR_APP_SECRET: ${{ secrets.FSTR_APP_SECRET }}
+          PET_RESULT_SECRET: ${{ secrets.PET_RESULT_SECRET }}
