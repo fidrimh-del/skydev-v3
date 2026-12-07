@@ -62,8 +62,8 @@ from curl_cffi.requests import AsyncSession
 
 ACCOUNT_URL = "https://account.faster.aftvrsys.com"
 LOBBY_URL = "https://pkxd-lobby.aftvrsys.com"
-VERSION = "1.94.0"
-GAME_PROTOCOL = "1.94.0"
+VERSION = "1.95.0"
+GAME_PROTOCOL = "1.95.0"
 
 APP_KEY = os.getenv("FSTR_APP_KEY") or "57a3d999-654c-4484-a20c-0f4b5512af49"
 APP_SECRET = os.getenv("FSTR_APP_SECRET") or "jWS5aLZacNVFx6PAxpXq2g4o"
