@@ -69,8 +69,8 @@ APP_SECRET = os.getenv("FSTR_APP_SECRET") or "jWS5aLZacNVFx6PAxpXq2g4o"
 
 ACCOUNT_URL = "https://account.faster.aftvrsys.com"
 LOBBY_URL = "https://pkxd-lobby.aftvrsys.com"
-GAME_PROTOCOL = "1.94.0"
-VERSION = "1.94.0"
+GAME_PROTOCOL = "1.95.0"
+VERSION = "1.95.0"
 
 # Mode senyap untuk job like massal: True = sembunyikan log operasional
 # per-bot (login OK, allocation, connect, join). Hasil per-bot tetap
