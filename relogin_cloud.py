@@ -15,8 +15,8 @@ from curl_cffi.requests import AsyncSession
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 
-VERSION = "1.94.0"
-GAME_PROTOCOL = "1.94.0"
+VERSION = "1.95.0"
+GAME_PROTOCOL = "1.95.0"
 
 
 def get_panel_versions():
