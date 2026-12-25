@@ -52,6 +52,10 @@ on:
         description: "Batas waktu menit per runner (default 60)"
         required: false
         default: "60"
+      max_online:
+        description: "Batas bot online bersamaan (default 400 = mode biasa; 40 = mode hemat)"
+        required: false
+        default: "400"
 
 jobs:
   siapkan:
@@ -69,19 +73,25 @@ jobs:
           import json, math, os
           target = int("${{ inputs.target_count }}")
           bots_total = int("${{ inputs.bots }}")
+          max_online = max(1, int("${{ inputs.max_online }}"))
           # 500 kunjungan per runner: kecil -> sedikit runner,
-          # besar -> maks 20 runner.
-          runner_count = max(1, min(20, math.ceil(target / 500)))
+          # besar -> maks 20 runner. Mode hemat (max_online kecil,
+          # mis. 40) membatasi runner juga: 5000 kunjungan +
+          # max_online 40 -> 2 runner x 20 bot, online tetap ~40.
+          runner_count = max(1, min(20, math.ceil(target / 500),
+                                    math.ceil(max_online / 20)))
           per_runner = math.ceil(target / runner_count)
-          bots_per_runner = max(1, min(20, math.ceil(bots_total / runner_count)))
+          bots_per_runner = max(1, min(20, math.ceil(max_online / runner_count),
+                                       math.ceil(bots_total / runner_count)))
           runners = list(range(runner_count))
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"runner_count={runner_count}\n")
               f.write(f"runners={json.dumps(runners)}\n")
               f.write(f"per_runner={per_runner}\n")
               f.write(f"bots_per_runner={bots_per_runner}\n")
-          print(f"target={target} runners={runner_count} "
-                f"per_runner={per_runner} bots_per_runner={bots_per_runner}")
+          print(f"target={target} max_online={max_online} runners={runner_count} "
+                f"per_runner={per_runner} bots_per_runner={bots_per_runner} "
+                f"online_maks={runner_count * bots_per_runner}")
           EOF
 
   order:
